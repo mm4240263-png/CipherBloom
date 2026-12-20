@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CipherBloom — The Art of Secret Communication</title>
+  <meta name="description" content="Interactive Shift Cipher / Caesar Cipher educational web application for Information Security." />
+
+  <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS & VARIABLES
+       ===================================================================== */
+    :root {
+      --bg-primary: #080A12;
+      --bg-secondary: #0D1120;
+      --bg-elevated: #141A2B;
+      --bg-card: #171E32;
+      --bg-glass: rgba(20, 26, 43, 0.72);
+
+      --text-primary: #F8FAFC;
+      --text-secondary: #A7B0C4;
+      --text-muted: #778198;
+
+      --accent-purple: #A78BFA;
+      --accent-violet: #8B5CF6;
+      --accent-cyan: #67E8F9;
+      --accent-pink: #F9A8D4;
+      --accent-mint: #A7F3D0;
+      --warning: #FBBF24;
+      --success: #34D399;
+      --danger: #F87171;
+
+      --border-subtle: rgba(167, 176, 196, 0.12);
+      --border-glow: rgba(167, 139, 250, 0.32);
+
+      --font-heading: 'Space Grotesk', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --shadow-card: 0 18px 48px -18px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Reset */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; overflow-x: hidden; background: var(--bg-primary); color: var(--text-primary); }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Presentation Mode enlargements */
+    body.presentation-mode { font-size: 18px; }
+    body.presentation-mode .hero-title { font-size: clamp(3rem, 6.2vw, 5.2rem); }
+    body.presentation-mode .math-formula { font-size: clamp(1.5rem, 3vw, 2.5rem); }
+    body.presentation-mode .nav-link { font-size: 0.95rem; }
+    body.presentation-mode .ambient-layer { opacity: 0.28; }
+
+    /* Reduced motion & animation toggle */
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+    body.reduce-motion .ambient-layer { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-orb, .floating-glyph { animation: none !important; }
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-primary); }
+    ::-webkit-scrollbar-thumb { background: rgba(167, 139, 250, 0.28); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(167, 139, 250, 0.48); }
+
+    /* =====================================================================
+       2. AMBIENT ANIMATED BACKGROUND
+       ===================================================================== */
+    .ambient-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ambient-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(167, 139, 250, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(103, 232, 249, 0.035) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, #000 35%, transparent 100%);
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(95px);
+      opacity: 0.24;
+      animation: drift 22s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 460px; height: 460px; background: var(--accent-violet); top: -120px; left: -120px; }
+    .orb-2 { width: 420px; height: 420px; background: var(--accent-cyan); top: 28%; right: -140px; animation-duration: 28s; animation-delay: -6s; }
+    .orb-3 { width: 380px; height: 380px; background: var(--accent-pink); bottom: -120px; left: 26%; opacity: 0.14; animation-duration: 32s; animation-delay: -10s; }
+
+    .floating-glyph {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: rgba(167, 139, 250, 0.11);
+      user-select: none;
+      animation: floatGlyph 18s ease-in-out infinite;
+    }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(55px, 42px) scale(1.08); }
+    }
+    @keyframes floatGlyph {
+      0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0.08; }
+      50% { transform: translateY(-28px) rotate(6deg); opacity: 0.18; }
+    }
+
+    /* =====================================================================
+       3. LAYOUT & SHARED COMPONENTS
+       ===================================================================== */
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+      position: relative;
+      z-index: 1;
+    }
+    section { padding: 5.5rem 0; position: relative; z-index: 1; }
+    .section-alt { background: rgba(13, 17, 32, 0.55); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      background: rgba(103, 232, 249, 0.08);
+      border: 1px solid rgba(103, 232, 249, 0.24);
+      margin-bottom: 1rem;
+    }
+    .section-header { text-align: center; max-width: 680px; margin: 0 auto 3rem; }
+    .section-title {
+      font-family: var(--font-heading);
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.8rem;
+    }
+    .section-subtitle { color: var(--text-secondary); font-size: 1rem; }
+
+    .grad-text {
+      background: linear-gradient(125deg, var(--accent-purple) 0%, var(--accent-cyan) 55%, var(--accent-pink) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+    .card:hover { border-color: rgba(167, 139, 250, 0.24); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.68rem 1.25rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-violet), #6366F1);
+      color: #fff;
+      box-shadow: 0 8px 24px -8px rgba(139, 92, 246, 0.65);
+    }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-cyan {
+      background: linear-gradient(135deg, #0891B2, #67E8F9);
+      color: #06101B;
+      box-shadow: 0 8px 24px -8px rgba(103, 232, 249, 0.45);
+    }
+    .btn-cyan:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+    }
+    .btn-ghost:hover { background: rgba(167, 139, 250, 0.1); border-color: var(--border-glow); }
+    .btn-sm { padding: 0.42rem 0.78rem; font-size: 0.78rem; border-radius: 8px; }
+    .btn-icon { padding: 0.48rem; }
+
+    /* Form elements */
+    label.field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 0.55rem;
+    }
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: rgba(8, 10, 18, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      padding: 0.85rem 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.16);
+    }
+    textarea { resize: vertical; min-height: 132px; line-height: 1.55; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.45), rgba(103, 232, 249, 0.45));
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent-violet);
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(139, 92, 246, 0.7);
+    }
+
+    /* Chips */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.65rem; }
+    .chip {
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      background: rgba(167, 139, 250, 0.08);
+      border: 1px solid rgba(167, 139, 250, 0.2);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover { color: var(--text-primary); border-color: var(--accent-purple); background: rgba(167, 139, 250, 0.18); }
+
+    /* =====================================================================
+       4. STICKY NAVIGATION
+       ===================================================================== */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      background: rgba(8, 10, 18, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: 100%;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+      color: #080A12;
+      box-shadow: 0 6px 18px -6px rgba(139, 92, 246, 0.7);
+    }
+    .nav-links { display: flex; align-items: center; gap: 0.25rem; }
+    .nav-link {
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--text-primary); background: rgba(167, 139, 250, 0.1); }
+    .nav-actions { display: flex; align-items: center; gap: 0.45rem; }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.65rem;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .toggle-pill.active { color: var(--accent-cyan); border-color: rgba(103, 232, 249, 0.4); background: rgba(103, 232, 249, 0.1); }
+    .hamburger { display: none; }
+
+    .mobile-menu {
+      display: none;
+      position: fixed;
+      top: 70px;
+      left: 0;
+      right: 0;
+      background: rgba(13, 17, 32, 0.98);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 1rem 1.25rem 1.5rem;
+      z-index: 99;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .mobile-menu.open { display: flex; }
+
+    /* =====================================================================
+       5. HERO SECTION
+       ===================================================================== */
+    .hero { padding: 4.5rem 0 4rem; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+    .hero-title {
+      font-family: var(--font-heading);
+      font-size: clamp(2.5rem, 5.2vw, 4.15rem);
+      font-weight: 700;
+      line-height: 1.07;
+      letter-spacing: -0.03em;
+      margin-bottom: 1rem;
+    }
+    .hero-tagline {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--accent-pink);
+      margin-bottom: 1rem;
+    }
+    .hero-desc {
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      max-width: 540px;
+      margin-bottom: 2rem;
+    }
+    .hero-ctas { display: flex; flex-wrap: wrap; gap: 0.85rem; }
+
+    .hero-visual-card {
+      background: linear-gradient(160deg, rgba(23, 30, 50, 0.92), rgba(13, 17, 32, 0.92));
+      border: 1px solid rgba(167, 139, 250, 0.25);
+      border-radius: 24px;
+      padding: 1.65rem;
+      box-shadow: 0 24px 64px -20px rgba(139, 92, 246, 0.35);
+    }
+    .hero-preview-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .hero-example {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1.15rem;
+      border-radius: var(--radius-md);
+      background: rgba(8, 10, 18, 0.7);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      margin: 1rem 0;
+    }
+    .mini-alpha-strip {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-align: center;
+    }
+    .mini-alpha-cell {
+      padding: 0.3rem 0;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .mini-alpha-cell.shifted { color: var(--accent-cyan); background: rgba(103, 232, 249, 0.08); border-color: rgba(103, 232, 249, 0.2); }
+
+    /* =====================================================================
+       6. KEY CONTROL BAR & OUTPUT BOXES
+       ===================================================================== */
+    .key-box {
+      padding: 1rem;
+      border-radius: var(--radius-md);
+      background: rgba(8, 10, 18, 0.55);
+      border: 1px solid var(--border-subtle);
+      margin-top: 1.1rem;
+    }
+    .key-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 0.55rem;
+    }
+    .key-num {
+      width: 68px !important;
+      text-align: center;
+      padding: 0.45rem !important;
+      font-weight: 700;
+      color: var(--accent-cyan) !important;
+    }
+    .shift-badge {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.14);
+      color: var(--accent-purple);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+    .output-box {
+      min-height: 132px;
+      padding: 1rem;
+      border-radius: var(--radius-sm);
+      background: rgba(8, 10, 18, 0.78);
+      border: 1px solid rgba(103, 232, 249, 0.22);
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      color: var(--accent-mint);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.6;
+    }
+    .mapping-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.9rem;
+      max-height: 118px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .map-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.5rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+    }
+    .map-pill .arrow { color: var(--accent-purple); }
+    .map-pill .out { color: var(--accent-cyan); font-weight: 700; }
+
+    .history-list { display: flex; flex-direction: column; gap: 0.55rem; max-height: 220px; overflow-y: auto; margin-top: 0.75rem; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background: rgba(8, 10, 18, 0.55);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    /* =====================================================================
+       7. ALPHABET VISUALIZER & MATH WHEEL
+       ===================================================================== */
+    .alpha-row-wrap { overflow-x: auto; padding-bottom: 0.5rem; }
+    .alpha-grid {
+      display: grid;
+      grid-template-columns: repeat(26, minmax(34px, 1fr));
+      gap: 4px;
+      min-width: 900px;
+    }
+    .alpha-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.45rem 0.2rem;
+      border-radius: 8px;
+      background: rgba(8, 10, 18, 0.7);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .alpha-tile .ch { font-size: 0.95rem; font-weight: 700; }
+    .alpha-tile .idx { font-size: 0.62rem; color: var(--text-muted); }
+    .alpha-tile.cipher { color: var(--accent-cyan); background: rgba(103, 232, 249, 0.06); }
+    .alpha-tile.wrap { border-color: rgba(249, 168, 212, 0.42); background: rgba(249, 168, 212, 0.08); }
+    .alpha-tile.active {
+      background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+      color: #080A12;
+      transform: translateY(-3px);
+      border-color: transparent;
+      box-shadow: 0 8px 20px -6px rgba(103, 232, 249, 0.6);
+    }
+    .alpha-tile.active .idx { color: #080A12; font-weight: 700; }
+
+    .inspector-box {
+      margin-top: 1.25rem;
+      padding: 1.25rem;
+      border-radius: var(--radius-md);
+      background: rgba(8, 10, 18, 0.72);
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      align-items: center;
+    }
+    .stat-mini { display: flex; flex-direction: column; }
+    .stat-mini .lbl { font-size: 0.68rem; font-family: var(--font-mono); text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.08em; }
+    .stat-mini .val { font-size: 1.3rem; font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); }
+
+    .math-formula {
+      font-family: var(--font-mono);
+      font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius-md);
+      background: rgba(8, 10, 18, 0.75);
+      border: 1px solid rgba(167, 139, 250, 0.25);
+      text-align: center;
+      color: var(--accent-cyan);
+    }
+    .math-step {
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(8, 10, 18, 0.45);
+      margin-bottom: 0.6rem;
+      opacity: 0.48;
+      transition: all 0.25s;
+    }
+    .math-step.active {
+      opacity: 1;
+      border-color: var(--accent-purple);
+      background: rgba(167, 139, 250, 0.12);
+    }
+
+    /* =====================================================================
+       8. CRYPTANALYSIS LAB
+       ===================================================================== */
+    .bf-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 0.65rem;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 0.3rem;
+      margin-top: 1rem;
+    }
+    .bf-item {
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--radius-sm);
+      background: rgba(8, 10, 18, 0.68);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .bf-item:hover { border-color: var(--accent-purple); }
+    .bf-item.best { border-color: var(--success); background: rgba(52, 211, 153, 0.08); }
+    .bf-item.selected { border-color: var(--accent-cyan); box-shadow: 0 0 0 2px rgba(103, 232, 249, 0.2); }
+    .bf-meta { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.72rem; margin-bottom: 0.3rem; color: var(--text-secondary); }
+    .bf-text { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-primary); word-break: break-word; }
+
+    .progress-track { width: 100%; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-violet), var(--accent-cyan)); transition: width 0.2s ease; }
+
+    .security-banner {
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius-md);
+      background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: var(--warning);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 1.25rem;
+    }
+
+    /* =====================================================================
+       9. ACCORDION (LEARN) & QUIZ
+       ===================================================================== */
+    .accordion-item {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-glass);
+      margin-bottom: 0.75rem;
+      overflow: hidden;
+    }
+    .accordion-btn {
+      width: 100%;
+      padding: 1.05rem 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-heading);
+      font-size: 1rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .accordion-btn:hover { background: rgba(167, 139, 250, 0.06); }
+    .accordion-body { display: none; padding: 0 1.25rem 1.25rem; color: var(--text-secondary); font-size: 0.93rem; }
+    .accordion-item.open .accordion-body { display: block; }
+    .accordion-item.open .acc-chevron { transform: rotate(180deg); color: var(--accent-cyan); }
+    .acc-chevron { transition: transform 0.25s ease; }
+
+    .quiz-option {
+      width: 100%;
+      text-align: left;
+      padding: 0.9rem 1.1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(8, 10, 18, 0.62);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 0.6rem;
+    }
+    .quiz-option:hover:not(:disabled) { border-color: var(--accent-purple); background: rgba(167, 139, 250, 0.1); }
+    .quiz-option.correct { border-color: var(--success); background: rgba(52, 211, 153, 0.14); color: var(--accent-mint); }
+    .quiz-option.wrong { border-color: var(--danger); background: rgba(248, 113, 113, 0.14); }
+
+    /* =====================================================================
+       10. TOASTS & FOOTER
+       ===================================================================== */
+    #toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .toast {
+      padding: 0.72rem 1rem;
+      border-radius: 10px;
+      background: rgba(23, 30, 50, 0.96);
+      border: 1px solid rgba(103, 232, 249, 0.35);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .footer {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-secondary);
+      padding: 2.5rem 0;
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+    }
+
+    /* =====================================================================
+       11. RESPONSIVE
+       ===================================================================== */
+    @media (max-width: 1040px) {
+      .nav-links { display: none; }
+      .hamburger { display: inline-flex; }
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      section { padding: 3.75rem 0; }
+      .toggle-label { display: none; }
+      .hero-cta-desktop { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= AMBIENT ANIMATED BACKGROUND ================= -->
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="ambient-grid"></div>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <span class="floating-glyph" style="top:14%; left:6%; font-size:3rem;">Σ</span>
+    <span class="floating-glyph" style="top:22%; right:11%; font-size:2.6rem; animation-delay:-4s;">E(x)</span>
+    <span class="floating-glyph" style="top:58%; left:4%; font-size:3.2rem; animation-delay:-7s;">mod</span>
+    <span class="floating-glyph" style="top:72%; right:7%; font-size:3.4rem; animation-delay:-2s;">Z→A</span>
+    <span class="floating-glyph" style="top:42%; left:48%; font-size:2.2rem; animation-delay:-11s;">k</span>
+  </div>
+
+  <!-- ================= STICKY NAVIGATION ================= -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#home" class="brand">
+        <span class="brand-icon"><i data-lucide="shield-check" style="width:20px;height:20px;"></i></span>
+        CipherBloom
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#home" class="nav-link active">Home</a>
+        <a href="#encrypt" class="nav-link">Encrypt</a>
+        <a href="#decrypt" class="nav-link">Decrypt</a>
+        <a href="#alphabet" class="nav-link">Alphabet Lab</a>
+        <a href="#cryptanalysis" class="nav-link">Cryptanalysis</a>
+        <a href="#learn" class="nav-link">Learn</a>
+        <a href="#quiz" class="nav-link">Quiz</a>
+        <a href="#about" class="nav-link">About</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="toggle-anim" class="toggle-pill active" title="Toggle background animations">
+          <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+          <span class="toggle-label">Motion</span>
+        </button>
+        <button id="toggle-present" class="toggle-pill" title="Toggle presentation mode">
+          <i data-lucide="presentation" style="width:14px;height:14px;"></i>
+          <span class="toggle-label">Present</span>
+        </button>
+        <a href="#encrypt" class="btn btn-primary btn-sm hero-cta-desktop">Open Lab</a>
+        <button id="hamburger-btn" class="btn btn-ghost btn-icon hamburger" aria-label="Toggle menu">
+          <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-menu" class="mobile-menu">
+    <a href="#home" class="nav-link">Home</a>
+    <a href="#encrypt" class="nav-link">Encrypt Lab</a>
+    <a href="#decrypt" class="nav-link">Decrypt Lab</a>
+    <a href="#alphabet" class="nav-link">Alphabet Lab</a>
+    <a href="#math" class="nav-link">Mathematics</a>
+    <a href="#cryptanalysis" class="nav-link">Cryptanalysis</a>
+    <a href="#learn" class="nav-link">Learn</a>
+    <a href="#quiz" class="nav-link">Quiz</a>
+    <a href="#about" class="nav-link">About</a>
+  </div>
+
+  <!-- ================= HERO SECTION ================= -->
+  <section id="home" class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow">
+          <i data-lucide="lock" style="width:13px;height:13px;"></i>
+          CLASSICAL CRYPTOGRAPHY EXPERIENCE
+        </div>
+        <h1 class="hero-title">
+          Behind Every Letter<br />
+          <span class="grad-text">Lies a Secret.</span>
+        </h1>
+        <p class="hero-tagline">“Every Letter Has a Secret.”</p>
+        <p class="hero-desc">
+          Explore the Shift Cipher (Caesar Cipher) through a live cryptography laboratory. Encrypt and decrypt messages, inspect modular arithmetic, watch the alphabet wrap in real time, and simulate brute-force &amp; frequency attacks right in your browser.
+        </p>
+        <div class="hero-ctas">
+          <a href="#encrypt" class="btn btn-primary">
+            <i data-lucide="terminal" style="width:16px;height:16px;"></i>
+            Explore Cipher Lab
+          </a>
+          <a href="#math" class="btn btn-ghost">
+            <i data-lucide="sigma" style="width:16px;height:16px;"></i>
+            Discover the Science
+          </a>
+        </div>
+      </div>
+
+      <!-- Interactive Hero Alphabet Preview -->
+      <div class="hero-visual-card">
+        <div class="hero-preview-row">
+          <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-secondary);">INTERACTIVE SHIFT PREVIEW</span>
+          <span id="hero-key-badge" class="shift-badge">KEY: 03</span>
+        </div>
+
+        <div class="hero-example">
+          <span style="color:var(--text-primary);">HELLO</span>
+          <i data-lucide="arrow-right" style="width:20px;height:20px;color:var(--accent-purple);"></i>
+          <span id="hero-example-out" style="color:var(--accent-cyan);">KHOOR</span>
+        </div>
+
+        <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-bottom:0.35rem;">PLAINTEXT (A–M) / SHIFTED</div>
+        <div id="hero-strip-top" class="mini-alpha-strip" style="margin-bottom:0.45rem;"></div>
+        <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-bottom:0.35rem;">PLAINTEXT (N–Z) / SHIFTED</div>
+        <div id="hero-strip-bottom" class="mini-alpha-strip" style="margin-bottom:1.1rem;"></div>
+
+        <label class="field-label" for="hero-key-slider">
+          <span>Adjust Live Shift Key</span>
+          <span id="hero-key-label" style="color:var(--accent-cyan);">+3</span>
+        </label>
+        <input id="hero-key-slider" type="range" min="0" max="25" value="3" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ENCRYPT LABORATORY ================= -->
+  <section id="encrypt" class="section-alt">
+    <div class="container">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="key-round" style="width:13px;height:13px;"></i> ENCRYPTION WORKSPACE</div>
+        <h2 class="section-title">The Cipher <span class="grad-text">Laboratory</span></h2>
+        <p class="section-subtitle">Enter any message, choose a shift key from 0 to 25, and watch each ASCII letter transform via <code>(x + k) mod 26</code> while preserving case, spaces, punctuation, and Unicode.</p>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Input & Key -->
+        <div class="card">
+          <label class="field-label" for="enc-input">
+            <span>Plaintext Message</span>
+            <span id="enc-counters" style="color:var(--accent-cyan);">0 chars · 0 letters</span>
+          </label>
+          <textarea id="enc-input" placeholder="Write your message here...">HELLO WORLD</textarea>
+
+          <div class="chip-row" aria-label="Sample messages">
+            <button type="button" class="chip sample-chip" data-sample="HELLO WORLD">HELLO WORLD</button>
+            <button type="button" class="chip sample-chip" data-sample="INFORMATION IS POWER">INFORMATION IS POWER</button>
+            <button type="button" class="chip sample-chip" data-sample="KNOWLEDGE IS FREEDOM">KNOWLEDGE IS FREEDOM</button>
+            <button type="button" class="chip sample-chip" data-sample="SECURITY BEGINS WITH KNOWLEDGE">SECURITY BEGINS WITH KNOWLEDGE</button>
+          </div>
+
+          <div class="key-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+              <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-secondary);">SECRET SHIFT KEY (0–25)</span>
+              <span id="enc-shift-badge" class="shift-badge">CURRENT SHIFT: +03</span>
+            </div>
+            <div class="key-controls">
+              <button type="button" id="enc-key-dec" class="btn btn-ghost btn-sm" aria-label="Decrease key">−</button>
+              <input id="enc-key-slider" type="range" min="0" max="25" value="3" />
+              <button type="button" id="enc-key-inc" class="btn btn-ghost btn-sm" aria-label="Increase key">+</button>
+              <input id="enc-key-num" class="key-num" type="number" min="0" max="25" value="3" aria-label="Key numeric input" />
+              <button type="button" id="enc-key-reset" class="btn btn-ghost btn-sm" title="Reset to 3">Reset</button>
+            </div>
+            <p id="enc-key-explain" style="font-size:0.78rem;color:var(--text-muted);margin-top:0.5rem;">Each letter moves 3 positions forward.</p>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-top:1.15rem;">
+            <button type="button" id="btn-encrypt" class="btn btn-primary" style="flex:1;">
+              <i data-lucide="lock" style="width:16px;height:16px;"></i>
+              Encrypt Message
+            </button>
+            <button type="button" id="btn-enc-clear" class="btn btn-ghost">Clear</button>
+          </div>
+        </div>
+
+        <!-- Right: Output -->
+        <div class="card">
+          <label class="field-label">
+            <span>Encrypted Output</span>
+            <span id="enc-out-meta" style="color:var(--accent-mint);">Ready</span>
+          </label>
+          <div id="enc-output" class="output-box">KHOOR ZRUOG</div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:1rem;">
+            <button type="button" id="btn-enc-copy" class="btn btn-ghost btn-sm"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copy</button>
+            <button type="button" id="btn-enc-download" class="btn btn-ghost btn-sm"><i data-lucide="download" style="width:14px;height:14px;"></i> Download TXT</button>
+            <button type="button" id="btn-enc-clear-out" class="btn btn-ghost btn-sm">Clear Output</button>
+            <button type="button" id="btn-send-to-dec" class="btn btn-cyan btn-sm" style="margin-left:auto;">
+              Send to Decryption <i data-lucide="arrow-down-right" style="width:14px;height:14px;"></i>
+            </button>
+          </div>
+
+          <div style="margin-top:1.15rem;">
+            <span class="field-label">Character Transformation</span>
+            <div id="enc-mapping" class="mapping-strip"></div>
+          </div>
+
+          <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border-subtle);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-secondary);">SESSION HISTORY (LOCAL ONLY)</span>
+              <button type="button" id="btn-clear-history" class="btn btn-ghost btn-sm" style="padding:0.22rem 0.55rem;font-size:0.7rem;">Clear History</button>
+            </div>
+            <div id="enc-history" class="history-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DECRYPT LABORATORY ================= -->
+  <section id="decrypt">
+    <div class="container">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="unlock" style="width:13px;height:13px;"></i> DECRYPTION WORKSPACE</div>
+        <h2 class="section-title">Reveal the <span class="grad-text">Hidden Message</span></h2>
+        <p class="section-subtitle">Reverse the shift using <code>(x − k + 26) mod 26</code>. For every message M and key k, decrypt(encrypt(M, k), k) equals M exactly.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <label class="field-label" for="dec-input">
+            <span>Ciphertext Input</span>
+            <span id="dec-counters" style="color:var(--accent-cyan);">0 chars</span>
+          </label>
+          <textarea id="dec-input" placeholder="Paste encrypted text here...">KHOOR ZRUOG</textarea>
+
+          <div class="key-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-secondary);">DECRYPTION KEY (0–25)</span>
+              <span id="dec-shift-badge" class="shift-badge">SHIFT: −03</span>
+            </div>
+            <div class="key-controls">
+              <input id="dec-key-slider" type="range" min="0" max="25" value="3" />
+              <input id="dec-key-num" class="key-num" type="number" min="0" max="25" value="3" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.65rem;margin-top:1.15rem;">
+            <button type="button" id="btn-decrypt" class="btn btn-cyan" style="flex:1;">
+              <i data-lucide="unlock" style="width:16px;height:16px;"></i>
+              Decrypt Message
+            </button>
+            <button type="button" id="btn-dec-clear" class="btn btn-ghost">Clear</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <label class="field-label">
+            <span>Recovered Plaintext</span>
+            <span id="dec-out-meta" style="color:var(--success);">Verified</span>
+          </label>
+          <div id="dec-output" class="output-box" style="color:var(--text-primary);border-color:rgba(167,139,250,0.3);">HELLO WORLD</div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:1rem;">
+            <button type="button" id="btn-dec-copy" class="btn btn-ghost btn-sm"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copy</button>
+            <button type="button" id="btn-dec-download" class="btn btn-ghost btn-sm"><i data-lucide="download" style="width:14px;height:14px;"></i> Download TXT</button>
+            <button type="button" id="btn-send-to-enc" class="btn btn-primary btn-sm" style="margin-left:auto;">
+              Send to Encryption <i data-lucide="arrow-up-left" style="width:14px;height:14px;"></i>
+            </button>
+          </div>
+
+          <div style="margin-top:1.15rem;">
+            <span class="field-label">Reverse Transformation</span>
+            <div id="dec-mapping" class="mapping-strip"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIVE ALPHABET VISUALIZER ================= -->
+  <section id="alphabet" class="section-alt">
+    <div class="container">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="layers" style="width:13px;height:13px;"></i> ALPHABET LAB</div>
+        <h2 class="section-title">Watch the <span class="grad-text">Alphabet Move</span></h2>
+        <p class="section-subtitle">Click any tile or press Play to step through the entire A–Z mapping and observe wraparound at X, Y, and Z.</p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1.25rem;">
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-secondary);">KEY:</span>
+            <input id="alpha-key-slider" type="range" min="0" max="25" value="3" style="width:160px;" />
+            <span id="alpha-key-val" class="shift-badge">+03</span>
+          </div>
+          <div style="display:flex;gap:0.45rem;">
+            <button type="button" id="alpha-play" class="btn btn-primary btn-sm"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</button>
+            <button type="button" id="alpha-pause" class="btn btn-ghost btn-sm"><i data-lucide="pause" style="width:14px;height:14px;"></i> Pause</button>
+            <button type="button" id="alpha-restart" class="btn btn-ghost btn-sm"><i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i> Restart</button>
+          </div>
+        </div>
+
+        <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:0.35rem;">PLAINTEXT ALPHABET (0–25)</div>
+        <div class="alpha-row-wrap"><div id="alpha-plain-row" class="alpha-grid"></div></div>
+
+        <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin:0.85rem 0 0.35rem;">SHIFTED CIPHER ALPHABET <span style="color:var(--accent-pink);">(pink border = wraparound past Z)</span></div>
+        <div class="alpha-row-wrap"><div id="alpha-cipher-row" class="alpha-grid"></div></div>
+
+        <div id="alpha-inspector" class="inspector-box"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MATHEMATICS & MODULO-26 WHEEL ================= -->
+  <section id="math">
+    <div class="container">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="sigma" style="width:13px;height:13px;"></i> MODULAR ARITHMETIC</div>
+        <h2 class="section-title">The Mathematics Behind <span class="grad-text">Encryption</span></h2>
+        <p class="section-subtitle">Each letter is indexed 0–25. Addition wraps around using the modulo operator so Z + 1 loops back to A.</p>
+      </div>
+
+      <div class="grid-2" style="align-items:center;">
+        <div class="card">
+          <div class="grid-2" style="gap:0.85rem;margin-bottom:1.25rem;">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-bottom:0.3rem;">ENCRYPTION</div>
+              <div class="math-formula">E(x) = (x + k) mod 26</div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-bottom:0.3rem;">DECRYPTION</div>
+              <div class="math-formula" style="color:var(--accent-purple);">D(x) = (x − k) mod 26</div>
+            </div>
+          </div>
+
+          <div id="math-steps-container">
+            <div class="math-step active" data-step="0"><strong>Step 1 — Index:</strong> Convert plaintext letter <code>H</code> to its position <code>x = 7</code>.</div>
+            <div class="math-step" data-step="1"><strong>Step 2 — Formula:</strong> Select encryption formula <code>E(x) = (x + k) mod 26</code> with <code>k = 3</code>.</div>
+            <div class="math-step" data-step="2"><strong>Step 3 — Substitute:</strong> <code>E(7) = (7 + 3) mod 26 = 10 mod 26</code>.</div>
+            <div class="math-step" data-step="3"><strong>Step 4 — Remainder:</strong> The result is <code>10</code> (if ≥ 26, subtract 26 to wrap around).</div>
+            <div class="math-step" data-step="4"><strong>Step 5 — Map Back:</strong> Position <code>10</code> maps to letter <code>K</code>. Thus <strong>H → K</strong>.</div>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;margin-top:1rem;">
+            <button type="button" id="math-prev" class="btn btn-ghost btn-sm">Previous</button>
+            <button type="button" id="math-next" class="btn btn-primary btn-sm">Next Step</button>
+            <button type="button" id="math-reset" class="btn btn-ghost btn-sm">Restart</button>
+          </div>
+        </div>
+
+        <!-- SVG Circular Modulo-26 Clock Wheel -->
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;">
+          <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-secondary);margin-bottom:0.75rem;">CIRCULAR MODULO-26 WHEEL (H → K, k = 3)</div>
+          <svg id="mod-wheel" viewBox="0 0 320 320" width="100%" style="max-width:310px;" aria-label="Modulo 26 alphabet clock wheel"></svg>
+          <p style="font-size:0.78rem;color:var(--text-muted);text-align:center;margin-top:0.5rem;">Moving clockwise past index 25 (Z) wraps smoothly back to 0 (A).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CRYPTANALYSIS LAB ================= -->
+  <section id="cryptanalysis" class="section-alt">
+    <div class="container">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="shield-alert" style="width:13px;height:13px;"></i> CRYPTANALYSIS LAB</div>
+        <h2 class="section-title">Break the <span class="grad-text">Code</span></h2>
+        <p class="section-subtitle">Discover why the Shift Cipher is insecure through brute-force exhaustion, English chi-squared scoring, frequency analysis, and known-plaintext recovery.</p>
+      </div>
+
+      <!-- 1. Brute-Force Attack -->
+      <div class="card" style="margin-bottom:1.5rem;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+          <div>
+            <h3 style="font-family:var(--font-heading);font-size:1.25rem;">1. Brute-Force Attack (26 Keys)</h3>
+            <p style="font-size:0.84rem;color:var(--text-secondary);">Tests keys 0–25 and scores candidates using Chi-Squared English letter frequency (lower score = closer to English; statistical estimate only).</p>
+          </div>
+          <span id="bf-status" class="shift-badge">IDLE · 0 / 26</span>
+        </div>
+
+        <textarea id="bf-input" style="min-height:80px;" placeholder="Paste ciphertext to brute-force...">Wkh txlfn eurzq ira mxpsv ryhu wkh odcb grj. Lqirupdwlrq vhfxulwb lv srzhu.</textarea>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;margin:0.9rem 0;">
+          <button type="button" id="bf-start" class="btn btn-primary btn-sm"><i data-lucide="zap" style="width:14px;height:14px;"></i> Start Brute-Force</button>
+          <button type="button" id="bf-pause" class="btn btn-ghost btn-sm">Pause</button>
+          <button type="button" id="bf-restart" class="btn btn-ghost btn-sm">Restart</button>
+          <div style="display:flex;align-items:center;gap:0.45rem;margin-left:auto;font-family:var(--font-mono);font-size:0.72rem;color:var(--text-secondary);">
+            <span>Speed</span>
+            <input id="bf-speed" type="range" min="20" max="300" value="90" style="width:100px;" />
+          </div>
+        </div>
+
+        <div class="progress-track"><div id="bf-progress" class="progress-fill"></div></div>
+        <div id="bf-list" class="bf-list"></div>
+        <div id="bf-inspect" style="display:none;margin-top:1rem;padding:1rem;border-radius:var(--radius-sm);background:rgba(103,232,249,0.08);border:1px solid rgba(103,232,249,0.3);font-family:var(--font-mono);font-size:0.86rem;"></div>
+      </div>
+
+      <!-- 2. Frequency Analysis & 3. Known-Plaintext Attack -->
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-family:var(--font-heading);font-size:1.2rem;margin-bottom:0.35rem;">2. Frequency Analysis</h3>
+          <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.9rem;">Observed ciphertext distribution compared against typical English letter frequencies.</p>
+          <textarea id="freq-input" style="min-height:72px;margin-bottom:0.8rem;">Wkh txlfn eurzq ira mxpsv ryhu wkh odcb grj. Lqirupdwlrq vhfxulwb lv srzhu.</textarea>
+          <div class="grid-3" style="margin-bottom:0.9rem;gap:0.65rem;">
+            <div style="padding:0.65rem;border-radius:8px;background:rgba(8,10,18,0.6);border:1px solid var(--border-subtle);">
+              <div style="font-size:0.65rem;font-family:var(--font-mono);color:var(--text-muted);">TOTAL LETTERS</div>
+              <div id="freq-total" style="font-size:1.15rem;font-family:var(--font-mono);font-weight:700;color:var(--accent-cyan);">0</div>
+            </div>
+            <div style="padding:0.65rem;border-radius:8px;background:rgba(8,10,18,0.6);border:1px solid var(--border-subtle);">
+              <div style="font-size:0.65rem;font-family:var(--font-mono);color:var(--text-muted);">MOST FREQUENT</div>
+              <div id="freq-max" style="font-size:1.15rem;font-family:var(--font-mono);font-weight:700;color:var(--accent-mint);">—</div>
+            </div>
+            <div style="padding:0.65rem;border-radius:8px;background:rgba(8,10,18,0.6);border:1px solid var(--border-subtle);">
+              <div style="font-size:0.65rem;font-family:var(--font-mono);color:var(--text-muted);">LEAST FREQUENT</div>
+              <div id="freq-min" style="font-size:1.15rem;font-family:var(--font-mono);font-weight:700;color:var(--accent-pink);">—</div>
+            </div>
+          </div>
+          <div style="position:relative;height:230px;width:100%;">
+            <canvas id="freq-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;">
+          <h3 style="font-family:var(--font-heading);font-size:1.2rem;margin-bottom:0.35rem;">3. Known-Plaintext Attack (KPA)</h3>
+          <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:1rem;">Knowing just one plaintext/ciphertext letter pair reveals the secret shift key instantly: <code>k = (C − P) mod 26</code>.</p>
+
+          <div class="grid-2" style="gap:0.85rem;margin-bottom:0.9rem;">
+            <div>
+              <label class="field-label" for="kpa-p">Plaintext Letter (P)</label>
+              <input id="kpa-p" type="text" maxlength="1" value="H" style="text-align:center;font-size:1.25rem;font-weight:700;text-transform:uppercase;" />
+            </div>
+            <div>
+              <label class="field-label" for="kpa-c">Ciphertext Letter (C)</label>
+              <input id="kpa-c" type="text" maxlength="1" value="K" style="text-align:center;font-size:1.25rem;font-weight:700;text-transform:uppercase;" />
+            </div>
+          </div>
+
+          <button type="button" id="btn-kpa-calc" class="btn btn-primary btn-sm" style="margin-bottom:1rem;">Recover Shift Key</button>
+
+          <div id="kpa-output" style="padding:1rem;border-radius:var(--radius-sm);background:rgba(8,10,18,0.7);border:1px solid var(--border-subtle);font-family:var(--font-mono);font-size:0.84rem;line-height:1.7;"></div>
+
+          <div class="security-banner" style="margin-top:auto;">
+            <i data-lucide="alert-triangle" style="width:20px;height:20px;flex-shrink:0;"></i>
+            <span>EDUCATIONAL CIPHER — NOT SECURE FOR REAL-WORLD CONFIDENTIAL DATA. (Monoalphabetic substitution · 26 keys · max 26 brute-force trials · preserves frequency)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LEARNING CENTRE ================= -->
+  <section id="learn">
+    <div class="container" style="max-width:920px;">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="book-open" style="width:13px;height:13px;"></i> LEARNING CENTRE</div>
+        <h2 class="section-title">The Science of <span class="grad-text">Secret Communication</span></h2>
+        <p class="section-subtitle">Expand any topic below to review definitions, formulas, and practical Information Security insights.</p>
+      </div>
+      <div id="learn-accordion"></div>
+    </div>
+  </section>
+
+  <!-- ================= INTERACTIVE 10-QUESTION QUIZ ================= -->
+  <section id="quiz" class="section-alt">
+    <div class="container" style="max-width:780px;">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="award" style="width:13px;height:13px;"></i> KNOWLEDGE TEST</div>
+        <h2 class="section-title">Test Your <span class="grad-text">Cryptography Knowledge</span></h2>
+        <p class="section-subtitle">10 multiple-choice questions covering Shift Cipher mechanics, modular arithmetic, and cryptanalysis.</p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.75rem;color:var(--text-secondary);margin-bottom:0.55rem;">
+          <span id="quiz-progress-label">Question 1 of 10</span>
+          <span id="quiz-score-label" style="color:var(--accent-mint);">Score: 0</span>
+        </div>
+        <div class="progress-track" style="margin-bottom:1.35rem;"><div id="quiz-progress-bar" class="progress-fill" style="width:10%;"></div></div>
+
+        <div id="quiz-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ABOUT & PROJECT INFO ================= -->
+  <section id="about">
+    <div class="container" style="max-width:920px;">
+      <div class="section-header">
+        <div class="eyebrow"><i data-lucide="graduation-cap" style="width:13px;height:13px;"></i> ABOUT PROJECT</div>
+        <h2 class="section-title">About <span class="grad-text">CipherBloom</span></h2>
+        <p class="section-subtitle">CipherBloom is an interactive educational cryptography platform developed to demonstrate the Shift Cipher, modular arithmetic, and classical cryptanalysis.</p>
+      </div>
+
+      <div class="card">
+        <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:1rem;">Click any field below to personalize it with your university submission details:</p>
+        <div class="grid-3">
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">STUDENT NAME</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">[Your Name]</div>
+          </div>
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">REGISTRATION NO.</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">[Your Reg. No.]</div>
+          </div>
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">DEPARTMENT</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">[Computer Science / IT]</div>
+          </div>
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">UNIVERSITY</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">[Your University]</div>
+          </div>
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">COURSE</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">Information Security</div>
+          </div>
+          <div style="padding:0.85rem;border-radius:10px;background:rgba(8,10,18,0.55);border:1px solid var(--border-subtle);">
+            <div style="font-size:0.66rem;font-family:var(--font-mono);color:var(--text-muted);">INSTRUCTOR</div>
+            <div contenteditable="true" style="font-weight:600;margin-top:0.2rem;outline:none;">[Instructor Name]</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    <div class="container">
+      <div style="font-family:var(--font-heading);font-weight:700;font-size:1.15rem;color:var(--text-primary);margin-bottom:0.3rem;">CipherBloom</div>
+      <p style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent-pink);margin-bottom:0.75rem;">“Every Letter Has a Secret.”</p>
+      <p style="max-width:600px;margin:0 auto 0.5rem;font-size:0.8rem;">
+        This project demonstrates classical cryptography for educational purposes. The Shift Cipher is not suitable for protecting sensitive real-world information.
+      </p>
+      <p style="font-size:0.75rem;color:var(--text-muted);">Developed as an Information Security Educational Project · All processing runs locally in your browser.</p>
+    </div>
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT (UNIFIED CIPHER ENGINE + INTERACTIVE MODULES)
+       ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         1. UNIFIED CIPHER ENGINE (A=0 .. Z=25)
+         ------------------------------------------------------------------- */
+      const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const ENGLISH_FREQ = [
+        8.167, 1.492, 2.782, 4.253, 12.702, 2.228, 2.015, 6.094, 6.966, 0.153,
+        0.772, 4.025, 2.406, 6.749, 7.507, 1.929, 0.095, 5.987, 6.327, 9.056,
+        2.758, 0.978, 2.360, 0.150, 1.974, 0.074
+      ];
+
+      function normalizeKey(k) {
+        const n = Number(k);
+        if (!Number.isFinite(n)) return 0;
+        return ((Math.trunc(n) % 26) + 26) % 26;
+      }
+
+      function encryptText(text, rawKey) {
+        const key = normalizeKey(rawKey);
+        let out = '';
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          if (code >= 65 && code <= 90) {
+            out += String.fromCharCode(((code - 65 + key) % 26) + 65);
+          } else if (code >= 97 && code <= 122) {
+            out += String.fromCharCode(((code - 97 + key) % 26) + 97);
+          } else {
+            out += text[i];
+          }
+        }
+        return out;
+      }
+
+      function decryptText(text, rawKey) {
+        const key = normalizeKey(rawKey);
+        let out = '';
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          if (code >= 65 && code <= 90) {
+            out += String.fromCharCode(((code - 65 - key + 26) % 26) + 65);
+          } else if (code >= 97 && code <= 122) {
+            out += String.fromCharCode(((code - 97 - key + 26) % 26) + 97);
+          } else {
+            out += text[i];
+          }
+        }
+        return out;
+      }
+
+      function calculateLetterFrequency(text) {
+        const counts = new Array(26).fill(0);
+        let total = 0;
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          if (code >= 65 && code <= 90) { counts[code - 65]++; total++; }
+          else if (code >= 97 && code <= 122) { counts[code - 97]++; total++; }
+        }
+        const percentages = counts.map(c => (total ? (c / total) * 100 : 0));
+        return { counts, percentages, total };
+      }
+
+      function calculateChiSquared(freqCounts, total) {
+        if (!total) return Infinity;
+        let chi = 0;
+        for (let i = 0; i < 26; i++) {
+          const expected = (ENGLISH_FREQ[i] / 100) * total;
+          const diff = freqCounts[i] - expected;
+          chi += (diff * diff) / expected;
+        }
+        return chi;
+      }
+
+      function generateAllDecryptions(ciphertext) {
+        const candidates = [];
+        for (let k = 0; k < 26; k++) {
+          const text = decryptText(ciphertext, k);
+          const { counts, total } = calculateLetterFrequency(text);
+          const score = calculateChiSquared(counts, total);
+          candidates.push({ key: k, text, score });
+        }
+        return candidates;
+      }
+
+      /* -------------------------------------------------------------------
+         2. UTILITIES (TOAST, COPY, DOWNLOAD, HELPERS)
+         ------------------------------------------------------------------- */
+      function showToast(msg) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 2600);
+      }
+
+      function copyToClipboard(text, label = 'Copied to clipboard!') {
+        if (!text) return showToast('Nothing to copy.');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(label);
+      }
+
+      function downloadTextFile(filename, content) {
+        if (!content) return showToast('Nothing to download.');
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`);
+      }
+
+      function pad2(n) { return String(normalizeKey(n)).padStart(2, '0'); }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderMappingPills(container, input, output) {
+        const limit = Math.min(input.length, 60);
+        let html = '';
+        for (let i = 0; i < limit; i++) {
+          const ch = input[i];
+          const code = ch.charCodeAt(0);
+          if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+            html += `<span class="map-pill"><span>${escapeHtml(ch)}</span><span class="arrow">→</span><span class="out">${escapeHtml(output[i])}</span></span>`;
+          }
+        }
+        if (input.length > 60) html += `<span class="map-pill" style="color:var(--text-muted);">+${input.length - 60} more</span>`;
+        container.innerHTML = html || '<span style="font-size:0.78rem;color:var(--text-muted);">Enter letters A–Z to view mappings.</span>';
+      }
+
+      /* -------------------------------------------------------------------
+         3. NAVIGATION, MOTION & PRESENTATION MODE
+         ------------------------------------------------------------------- */
+      const hamburger = document.getElementById('hamburger-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      hamburger.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+      mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.remove('open')));
+
+      const toggleAnim = document.getElementById('toggle-anim');
+      toggleAnim.addEventListener('click', () => {
+        document.body.classList.toggle('reduce-motion');
+        const on = !document.body.classList.contains('reduce-motion');
+        toggleAnim.classList.toggle('active', on);
+        showToast(on ? 'Ambient motion enabled' : 'Reduced motion enabled');
+      });
+
+      const togglePresent = document.getElementById('toggle-present');
+      togglePresent.addEventListener('click', () => {
+        document.body.classList.toggle('presentation-mode');
+        const on = document.body.classList.contains('presentation-mode');
+        togglePresent.classList.toggle('active', on);
+        showToast(on ? 'Presentation mode ON' : 'Presentation mode OFF');
+      });
+
+      /* -------------------------------------------------------------------
+         4. HERO LIVE PREVIEW
+         ------------------------------------------------------------------- */
+      const heroSlider = document.getElementById('hero-key-slider');
+      function updateHeroPreview() {
+        const k = normalizeKey(heroSlider.value);
+        document.getElementById('hero-key-badge').textContent = `KEY: ${pad2(k)}`;
+        document.getElementById('hero-key-label').textContent = `+${k}`;
+        document.getElementById('hero-example-out').textContent = encryptText('HELLO', k);
+
+        const top = document.getElementById('hero-strip-top');
+        const bot = document.getElementById('hero-strip-bottom');
+        top.innerHTML = '';
+        bot.innerHTML = '';
+        for (let i = 0; i < 13; i++) {
+          top.innerHTML += `<div class="mini-alpha-cell">${ALPHABET[i]}<br><span style="color:var(--accent-cyan);font-weight:700;">${ALPHABET[(i + k) % 26]}</span></div>`;
+          bot.innerHTML += `<div class="mini-alpha-cell">${ALPHABET[i + 13]}<br><span style="color:var(--accent-cyan);font-weight:700;">${ALPHABET[(i + 13 + k) % 26]}</span></div>`;
+        }
+      }
+      heroSlider.addEventListener('input', updateHeroPreview);
+      updateHeroPreview();
+
+      /* -------------------------------------------------------------------
+         5. ENCRYPT LABORATORY + LOCAL HISTORY
+         ------------------------------------------------------------------- */
+      const encInput = document.getElementById('enc-input');
+      const encSlider = document.getElementById('enc-key-slider');
+      const encNum = document.getElementById('enc-key-num');
+      const encOutput = document.getElementById('enc-output');
+      const encMapping = document.getElementById('enc-mapping');
+      const encHistoryEl = document.getElementById('enc-history');
+      let encHistory = [];
+      try { encHistory = JSON.parse(localStorage.getItem('cipherbloom_history') || '[]'); } catch { encHistory = []; }
+
+      function syncEncCounters() {
+        const val = encInput.value;
+        const letters = calculateLetterFrequency(val).total;
+        document.getElementById('enc-counters').textContent = `${val.length} chars · ${letters} letters`;
+      }
+
+      function updateEncKeyUI(val) {
+        const k = normalizeKey(val);
+        encSlider.value = k;
+        encNum.value = k;
+        document.getElementById('enc-shift-badge').textContent = `CURRENT SHIFT: +${pad2(k)}`;
+        document.getElementById('enc-key-explain').textContent =
+          k === 0 ? 'Shift 0 leaves every letter unchanged (identity cipher).' : `Each letter moves ${k} position${k === 1 ? '' : 's'} forward.`;
+      }
+
+      function renderHistory() {
+        if (!encHistory.length) {
+          encHistoryEl.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);">No encryptions recorded in this session yet.</div>';
+          return;
+        }
+        encHistoryEl.innerHTML = encHistory.slice(0, 8).map(item => `
+          <div class="history-item">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.plain)} → <strong style="color:var(--accent-cyan);">${escapeHtml(item.cipher)}</strong></span>
+            <span style="color:var(--accent-purple);flex-shrink:0;">k=${pad2(item.key)}</span>
+          </div>
+        `).join('');
+      }
+
+      function runEncrypt(record = false) {
+        const text = encInput.value;
+        const k = normalizeKey(encSlider.value);
+        syncEncCounters();
+        const res = encryptText(text, k);
+        encOutput.textContent = res || ' ';
+        renderMappingPills(encMapping, text, res);
+        document.getElementById('enc-out-meta').textContent = `Key +${pad2(k)} · ${res.length} chars`;
+        if (record && text.trim()) {
+          encHistory.unshift({ plain: text.slice(0, 40), cipher: res.slice(0, 40), key: k, ts: Date.now() });
+          encHistory = encHistory.slice(0, 15);
+          try { localStorage.setItem('cipherbloom_history', JSON.stringify(encHistory)); } catch {}
+          renderHistory();
+          showToast('Message encrypted successfully');
+        }
+      }
+
+      encInput.addEventListener('input', () => runEncrypt(false));
+      encSlider.addEventListener('input', e => { updateEncKeyUI(e.target.value); runEncrypt(false); });
+      encNum.addEventListener('input', e => { updateEncKeyUI(e.target.value); runEncrypt(false); });
+      document.getElementById('enc-key-dec').addEventListener('click', () => { updateEncKeyUI(Number(encSlider.value) - 1); runEncrypt(false); });
+      document.getElementById('enc-key-inc').addEventListener('click', () => { updateEncKeyUI(Number(encSlider.value) + 1); runEncrypt(false); });
+      document.getElementById('enc-key-reset').addEventListener('click', () => { updateEncKeyUI(3); runEncrypt(false); });
+      document.getElementById('btn-encrypt').addEventListener('click', () => runEncrypt(true));
+      document.getElementById('btn-enc-clear').addEventListener('click', () => { encInput.value = ''; runEncrypt(false); });
+      document.getElementById('btn-enc-clear-out').addEventListener('click', () => { encOutput.textContent = ''; encMapping.innerHTML = ''; });
+      document.getElementById('btn-enc-copy').addEventListener('click', () => copyToClipboard(encOutput.textContent, 'Ciphertext copied!'));
+      document.getElementById('btn-enc-download').addEventListener('click', () => downloadTextFile('cipherbloom-encrypted.txt', encOutput.textContent));
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        encHistory = [];
+        try { localStorage.removeItem('cipherbloom_history'); } catch {}
+        renderHistory();
+        showToast('Session history cleared');
+      });
+      document.querySelectorAll('.sample-chip').forEach(chip => {
+        chip.addEventListener('click', () => { encInput.value = chip.dataset.sample; runEncrypt(false); });
+      });
+
+      /* -------------------------------------------------------------------
+         6. DECRYPT LABORATORY
+         ------------------------------------------------------------------- */
+      const decInput = document.getElementById('dec-input');
+      const decSlider = document.getElementById('dec-key-slider');
+      const decNum = document.getElementById('dec-key-num');
+      const decOutput = document.getElementById('dec-output');
+      const decMapping = document.getElementById('dec-mapping');
+
+      function updateDecKeyUI(val) {
+        const k = normalizeKey(val);
+        decSlider.value = k;
+        decNum.value = k;
+        document.getElementById('dec-shift-badge').textContent = `SHIFT: −${pad2(k)}`;
+      }
+
+      function runDecrypt(toast = false) {
+        const text = decInput.value;
+        const k = normalizeKey(decSlider.value);
+        document.getElementById('dec-counters').textContent = `${text.length} chars`;
+        const res = decryptText(text, k);
+        decOutput.textContent = res || ' ';
+        renderMappingPills(decMapping, text, res);
+        document.getElementById('dec-out-meta').textContent = `Key −${pad2(k)} · Recovered`;
+        if (toast && text.trim()) showToast('Message decrypted successfully');
+      }
+
+      decInput.addEventListener('input', () => runDecrypt(false));
+      decSlider.addEventListener('input', e => { updateDecKeyUI(e.target.value); runDecrypt(false); });
+      decNum.addEventListener('input', e => { updateDecKeyUI(e.target.value); runDecrypt(false); });
+      document.getElementById('btn-decrypt').addEventListener('click', () => runDecrypt(true));
+      document.getElementById('btn-dec-clear').addEventListener('click', () => { decInput.value = ''; runDecrypt(false); });
+      document.getElementById('btn-dec-copy').addEventListener('click', () => copyToClipboard(decOutput.textContent, 'Plaintext copied!'));
+      document.getElementById('btn-dec-download').addEventListener('click', () => downloadTextFile('cipherbloom-decrypted.txt', decOutput.textContent));
+
+      // Exchange between labs
+      document.getElementById('btn-send-to-dec').addEventListener('click', () => {
+        decInput.value = encOutput.textContent;
+        updateDecKeyUI(encSlider.value);
+        runDecrypt(false);
+        document.getElementById('decrypt').scrollIntoView({ behavior: 'smooth' });
+        showToast('Sent ciphertext & key to Decryption Lab');
+      });
+      document.getElementById('btn-send-to-enc').addEventListener('click', () => {
+        encInput.value = decOutput.textContent;
+        updateEncKeyUI(decSlider.value);
+        runEncrypt(false);
+        document.getElementById('encrypt').scrollIntoView({ behavior: 'smooth' });
+        showToast('Sent plaintext & key to Encryption Lab');
+      });
+
+      /* -------------------------------------------------------------------
+         7. LIVE ALPHABET VISUALIZER
+         ------------------------------------------------------------------- */
+      const alphaSlider = document.getElementById('alpha-key-slider');
+      const alphaPlainRow = document.getElementById('alpha-plain-row');
+      const alphaCipherRow = document.getElementById('alpha-cipher-row');
+      const alphaInspector = document.getElementById('alpha-inspector');
+      let selectedAlphaIdx = 7; // H
+      let alphaTimer = null;
+
+      function renderAlphabetLab() {
+        const k = normalizeKey(alphaSlider.value);
+        document.getElementById('alpha-key-val').textContent = `+${pad2(k)}`;
+        let plainHtml = '';
+        let cipherHtml = '';
+        for (let i = 0; i < 26; i++) {
+          const shifted = (i + k) % 26;
+          const isWrap = i + k >= 26;
+          const isAct = i === selectedAlphaIdx;
+          plainHtml += `<button type="button" class="alpha-tile ${isAct ? 'active' : ''}" data-idx="${i}"><span class="ch">${ALPHABET[i]}</span><span class="idx">${i}</span></button>`;
+          cipherHtml += `<button type="button" class="alpha-tile cipher ${isWrap ? 'wrap' : ''} ${isAct ? 'active' : ''}" data-idx="${i}"><span class="ch">${ALPHABET[shifted]}</span><span class="idx">${shifted}</span></button>`;
+        }
+        alphaPlainRow.innerHTML = plainHtml;
+        alphaCipherRow.innerHTML = cipherHtml;
+
+        alphaPlainRow.querySelectorAll('.alpha-tile').forEach(btn => btn.addEventListener('click', () => { selectedAlphaIdx = Number(btn.dataset.idx); renderAlphabetLab(); }));
+        alphaCipherRow.querySelectorAll('.alpha-tile').forEach(btn => btn.addEventListener('click', () => { selectedAlphaIdx = Number(btn.dataset.idx); renderAlphabetLab(); }));
+
+        const newIdx = (selectedAlphaIdx + k) % 26;
+        const wrapped = selectedAlphaIdx + k >= 26 ? ' (wrapped past Z)' : '';
+        alphaInspector.innerHTML = `
+          <div class="stat-mini"><span class="lbl">Original Letter</span><span class="val">${ALPHABET[selectedAlphaIdx]}</span></div>
+          <div class="stat-mini"><span class="lbl">Index (x)</span><span class="val">${selectedAlphaIdx}</span></div>
+          <div class="stat-mini"><span class="lbl">Shift (k)</span><span class="val" style="color:var(--accent-purple);">+${k}</span></div>
+          <div class="stat-mini"><span class="lbl">New Index</span><span class="val" style="color:var(--accent-cyan);">${newIdx}</span></div>
+          <div class="stat-mini"><span class="lbl">Encrypted Letter</span><span class="val" style="color:var(--accent-mint);">${ALPHABET[newIdx]}</span></div>
+          <div class="stat-mini" style="grid-column: span 1;"><span class="lbl">Formula</span><span class="val" style="font-size:0.95rem;">(${selectedAlphaIdx} + ${k}) mod 26 = ${newIdx}${wrapped}</span></div>
+        `;
+      }
+
+      alphaSlider.addEventListener('input', renderAlphabetLab);
+      document.getElementById('alpha-play').addEventListener('click', () => {
+        if (alphaTimer) return;
+        alphaTimer = setInterval(() => {
+          selectedAlphaIdx = (selectedAlphaIdx + 1) % 26;
+          renderAlphabetLab();
+        }, 420);
+      });
+      document.getElementById('alpha-pause').addEventListener('click', () => { clearInterval(alphaTimer); alphaTimer = null; });
+      document.getElementById('alpha-restart').addEventListener('click', () => { clearInterval(alphaTimer); alphaTimer = null; selectedAlphaIdx = 0; renderAlphabetLab(); });
+      renderAlphabetLab();
+
+      /* -------------------------------------------------------------------
+         8. MATHEMATICS STEPPER & SVG MODULO-26 WHEEL
+         ------------------------------------------------------------------- */
+      let mathStep = 0;
+      const stepEls = document.querySelectorAll('.math-step');
+      function updateMathSteps() {
+        stepEls.forEach((el, idx) => el.classList.toggle('active', idx === mathStep));
+      }
+      document.getElementById('math-next').addEventListener('click', () => { mathStep = (mathStep + 1) % stepEls.length; updateMathSteps(); });
+      document.getElementById('math-prev').addEventListener('click', () => { mathStep = (mathStep - 1 + stepEls.length) % stepEls.length; updateMathSteps(); });
+      document.getElementById('math-reset').addEventListener('click', () => { mathStep = 0; updateMathSteps(); });
+
+      function buildModWheel() {
+        const svg = document.getElementById('mod-wheel');
+        const cx = 160, cy = 160, r = 128;
+        let out = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(8,10,18,0.65)" stroke="rgba(167,139,250,0.28)" stroke-width="2" />`;
+        out += `<circle cx="${cx}" cy="${cy}" r="${r - 36}" fill="none" stroke="rgba(103,232,249,0.18)" stroke-width="1.5" stroke-dasharray="4 4" />`;
+        for (let i = 0; i < 26; i++) {
+          const angle = (i / 26) * Math.PI * 2 - Math.PI / 2;
+          const x = cx + Math.cos(angle) * (r - 18);
+          const y = cy + Math.sin(angle) * (r - 18);
+          const isH = i === 7, isK = i === 10;
+          const fill = isH ? '#A78BFA' : isK ? '#67E8F9' : '#A7B0C4';
+          if (isH || isK) {
+            out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12" fill="${fill}" opacity="0.22" />`;
+          }
+          out += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="${fill}" font-family="JetBrains Mono, monospace" font-size="${isH || isK ? 12 : 10}" font-weight="${isH || isK ? 700 : 500}">${ALPHABET[i]}</text>`;
+        }
+        out += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" fill="#F8FAFC" font-family="Space Grotesk, sans-serif" font-size="18" font-weight="700">mod 26</text>`;
+        out += `<text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="#67E8F9" font-family="JetBrains Mono, monospace" font-size="12">H(7) + 3 → K(10)</text>`;
+        svg.innerHTML = out;
+      }
+      buildModWheel();
+
+      /* -------------------------------------------------------------------
+         9. CRYPTANALYSIS: BRUTE FORCE, FREQUENCY CHART & KPA
+         ------------------------------------------------------------------- */
+      let bfTimer = null;
+      let bfIndex = 0;
+      let bfCandidates = [];
+      let bfBestKey = 0;
+
+      function renderBfItem(cand) {
+        const isBest = cand.key === bfBestKey;
+        const div = document.createElement('div');
+        div.className = `bf-item ${isBest ? 'best' : ''}`;
+        const scoreStr = Number.isFinite(cand.score) ? cand.score.toFixed(1) : '—';
+        div.innerHTML = `
+          <div class="bf-meta">
+            <span>KEY ${pad2(cand.key)}</span>
+            <span style="color:${isBest ? 'var(--success)' : 'var(--text-muted)'};">χ² = ${scoreStr}${isBest ? ' · BEST EST.' : ''}</span>
+          </div>
+          <div class="bf-text">${escapeHtml(cand.text)}</div>
+        `;
+        div.addEventListener('click', () => {
+          document.querySelectorAll('.bf-item').forEach(x => x.classList.remove('selected'));
+          div.classList.add('selected');
+          const box = document.getElementById('bf-inspect');
+          box.style.display = 'block';
+          box.innerHTML = `<strong style="color:var(--accent-cyan);">Candidate KEY ${pad2(cand.key)}</strong> (χ² = ${scoreStr}):<br/><span style="color:var(--text-primary);">${escapeHtml(cand.text)}</span>`;
+        });
+        return div;
+      }
+
+      function stepBruteForce() {
+        const list = document.getElementById('bf-list');
+        if (bfIndex >= 26) {
+          clearInterval(bfTimer);
+          bfTimer = null;
+          document.getElementById('bf-status').textContent = 'COMPLETE · 26 / 26';
+          showToast('Brute-force attack complete!');
+          return;
+        }
+        list.appendChild(renderBfItem(bfCandidates[bfIndex]));
+        bfIndex++;
+        document.getElementById('bf-progress').style.width = `${(bfIndex / 26) * 100}%`;
+        document.getElementById('bf-status').textContent = `TESTING · ${bfIndex} / 26`;
+      }
+
+      function startBruteForce() {
+        const text = document.getElementById('bf-input').value;
+        if (!text.trim()) return showToast('Enter ciphertext to attack.');
+        if (bfIndex === 0) {
+          bfCandidates = generateAllDecryptions(text);
+          bfBestKey = bfCandidates.reduce((best, cur) => (cur.score < best.score ? cur : best), bfCandidates[0]).key;
+          document.getElementById('bf-list').innerHTML = '';
+        }
+        if (bfTimer) clearInterval(bfTimer);
+        const speed = Number(document.getElementById('bf-speed').value);
+        bfTimer = setInterval(stepBruteForce, speed);
+      }
+
+      document.getElementById('bf-start').addEventListener('click', startBruteForce);
+      document.getElementById('bf-pause').addEventListener('click', () => { clearInterval(bfTimer); bfTimer = null; document.getElementById('bf-status').textContent = `PAUSED · ${bfIndex} / 26`; });
+      document.getElementById('bf-restart').addEventListener('click', () => {
+        clearInterval(bfTimer);
+        bfTimer = null;
+        bfIndex = 0;
+        document.getElementById('bf-list').innerHTML = '';
+        document.getElementById('bf-progress').style.width = '0%';
+        document.getElementById('bf-inspect').style.display = 'none';
+        startBruteForce();
+      });
+
+      // Chart.js Frequency Analysis
+      let freqChart = null;
+      function updateFrequencyChart() {
+        const text = document.getElementById('freq-input').value;
+        const { counts, percentages, total } = calculateLetterFrequency(text);
+        document.getElementById('freq-total').textContent = total;
+        if (total > 0) {
+          let maxI = 0, minI = -1;
+          for (let i = 0; i < 26; i++) {
+            if (counts[i] > counts[maxI]) maxI = i;
+            if (counts[i] > 0 && (minI === -1 || counts[i] < counts[minI])) minI = i;
+          }
+          document.getElementById('freq-max').textContent = `${ALPHABET[maxI]} (${percentages[maxI].toFixed(1)}%)`;
+          document.getElementById('freq-min').textContent = minI >= 0 ? `${ALPHABET[minI]} (${percentages[minI].toFixed(1)}%)` : '—';
+        } else {
+          document.getElementById('freq-max').textContent = '—';
+          document.getElementById('freq-min').textContent = '—';
+        }
+
+        const ctx = document.getElementById('freq-chart').getContext('2d');
+        if (freqChart) freqChart.destroy();
+        freqChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ALPHABET.split(''),
+            datasets: [
+              { label: 'Observed (%)', data: percentages.map(v => Number(v.toFixed(2))), backgroundColor: 'rgba(103, 232, 249, 0.78)', borderRadius: 4 },
+              { label: 'English (%)', data: ENGLISH_FREQ, backgroundColor: 'rgba(167, 139, 250, 0.35)', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#A7B0C4', font: { family: 'Inter', size: 11 } } } },
+            scales: {
+              x: { ticks: { color: '#A7B0C4', font: { family: 'JetBrains Mono', size: 10 } }, grid: { display: false } },
+              y: { ticks: { color: '#778198', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: 'rgba(167,176,196,0.08)' } }
+            }
+          }
+        });
+      }
+      document.getElementById('freq-input').addEventListener('input', updateFrequencyChart);
+      updateFrequencyChart();
+
+      // Known-Plaintext Attack
+      function runKPA() {
+        const pCh = (document.getElementById('kpa-p').value || 'H').toUpperCase().replace(/[^A-Z]/g, '')[0] || 'H';
+        const cCh = (document.getElementById('kpa-c').value || 'K').toUpperCase().replace(/[^A-Z]/g, '')[0] || 'K';
+        const pIdx = pCh.charCodeAt(0) - 65;
+        const cIdx = cCh.charCodeAt(0) - 65;
+        const key = normalizeKey(cIdx - pIdx);
+        document.getElementById('kpa-output').innerHTML = `
+          Plaintext <strong>${pCh}</strong> → P = ${pIdx}<br/>
+          Ciphertext <strong>${cCh}</strong> → C = ${cIdx}<br/>
+          k = (C − P) mod 26 = (${cIdx} − ${pIdx}) mod 26<br/>
+          <span style="color:var(--accent-mint);font-weight:700;font-size:0.95rem;">Recovered Secret Key: k = ${key} (+${pad2(key)})</span>
+        `;
+      }
+      document.getElementById('btn-kpa-calc').addEventListener('click', () => { runKPA(); showToast('Shift key recovered via KPA!'); });
+      runKPA();
+
+      /* -------------------------------------------------------------------
+         10. LEARNING CENTRE ACCORDION
+         ------------------------------------------------------------------- */
+      const TOPICS = [
+        { t: '1. Introduction to Cryptography', d: 'Cryptography is the science of protecting information by transforming readable messages (plaintext) into unreadable formats (ciphertext) so only authorized recipients can recover them.' },
+        { t: '2. History of the Caesar Cipher', d: 'Named after Julius Caesar, who reportedly used a shift of 3 to protect military dispatches around 50 BC. While groundbreaking in antiquity, it is trivial to break today.' },
+        { t: '3. Plaintext & Ciphertext', d: 'Plaintext is the original human-readable message (e.g., HELLO). Ciphertext is the scrambled result after applying the encryption algorithm and secret key (e.g., KHOOR).' },
+        { t: '4. Modular Arithmetic', d: 'Modular arithmetic ("clock math") wraps numbers around a fixed modulus (26 for the English alphabet). Thus 25 + 1 ≡ 0 (mod 26), mapping Z back to A.' },
+        { t: '5. Key Space', d: 'The key space is the total number of possible keys. For the Shift Cipher there are only 26 possible shifts (25 non-identity shifts), making it extremely weak.' },
+        { t: '6. Brute-Force Attacks', d: 'An attacker simply tries every single key in the key space until a readable plaintext emerges. With only 26 keys, a computer breaks it in microseconds.' },
+        { t: '7. Frequency Analysis', d: 'In English, letters like E (~12.7%) and T (~9.1%) occur far more often than Z or Q. A monoalphabetic shift merely rotates the histogram without hiding it.' },
+        { t: '8. Known-Plaintext Attacks (KPA)', d: 'If an attacker knows even a single matching plaintext/ciphertext pair (P, C), they immediately compute k = (C − P) mod 26 to decrypt the entire message.' },
+        { t: '9. Classical vs Modern Cryptography', d: 'Modern ciphers like AES-256 and RSA use massive key spaces (2¹²⁸–2²⁵⁶+) and complex diffusion/confusion so neither brute-force nor simple frequency analysis can succeed.' }
+      ];
+      const acc = document.getElementById('learn-accordion');
+      acc.innerHTML = TOPICS.map((item, i) => `
+        <div class="accordion-item ${i === 0 ? 'open' : ''}">
+          <button type="button" class="accordion-btn">
+            <span>${item.t}</span>
+            <i data-lucide="chevron-down" class="acc-chevron" style="width:18px;height:18px;"></i>
+          </button>
+          <div class="accordion-body">${item.d}</div>
+        </div>
+      `).join('');
+      acc.querySelectorAll('.accordion-btn').forEach(btn => {
+        btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+      });
+
+      /* -------------------------------------------------------------------
+         11. INTERACTIVE 10-QUESTION QUIZ
+         ------------------------------------------------------------------- */
+      const QUIZ = [
+        { q: 'What type of cipher is the Shift (Caesar) Cipher?', opts: ['Transposition cipher', 'Monoalphabetic substitution cipher', 'Asymmetric cipher', 'Stream cipher'], ans: 1, exp: 'Every plaintext letter is consistently replaced by one fixed shifted letter.' },
+        { q: 'Which formula correctly encrypts index x with key k?', opts: ['E(x) = (x × k) mod 26', 'E(x) = (x + k) mod 26', 'E(x) = (x − k) mod 26', 'E(x) = xᵏ mod 26'], ans: 1, exp: 'Encryption adds the shift key k modulo 26.' },
+        { q: 'Which formula decrypts ciphertext index x with key k?', opts: ['D(x) = (x − k) mod 26', 'D(x) = (x + k) mod 26', 'D(x) = (k − x) mod 26', 'D(x) = x / k'], ans: 0, exp: 'Decryption subtracts the key k modulo 26 (using +26 in JS to avoid negatives).' },
+        { q: 'Using 0-based indexing (A=0..Z=25), what is (24 + 3) mod 26?', opts: ['0 (A)', '1 (B)', '2 (C)', '25 (Z)'], ans: 1, exp: '27 mod 26 = 1, which corresponds to letter B.' },
+        { q: 'How many total possible keys exist in a 26-letter Shift Cipher?', opts: ['12', '26', '128', '26!'], ans: 1, exp: 'There are 26 possible shifts (0 through 25, with 0 being the identity shift).' },
+        { q: 'What does decrypt(encrypt("HELLO", 3), 3) return?', opts: ['KHOOR', 'GDKKN', 'HELLO', 'MJQQT'], ans: 2, exp: 'Decrypting with the same key always recovers the exact original plaintext.' },
+        { q: 'Why does the Shift Cipher fail against Brute-Force attacks?', opts: ['It uses too much RAM', 'It has a tiny key space of 26 keys', 'It cannot encrypt vowels', 'It requires internet access'], ans: 1, exp: 'An attacker only needs to try at most 26 shifts.' },
+        { q: 'Why is Frequency Analysis effective against Caesar Cipher?', opts: ['It shifts the frequency bar chart without flattening it', 'It deletes spaces', 'It encrypts numbers', 'It changes letter order'], ans: 0, exp: 'The most frequent letter in English (E) simply becomes another frequent letter.' },
+        { q: 'In a Known-Plaintext Attack, given P = H (7) and C = K (10), what is k?', opts: ['17', '3', '23', '70'], ans: 1, exp: 'k = (10 − 7) mod 26 = 3.' },
+        { q: 'Is the Shift Cipher secure for protecting modern passwords?', opts: ['Yes, with a key of 13', 'Yes, if encrypted twice', 'No, it is strictly educational', 'Only for short passwords'], ans: 2, exp: 'No classical monoalphabetic cipher is safe for real-world confidential data.' }
+      ];
+      let qIdx = 0, qScore = 0, qAnswered = false;
+      const quizBody = document.getElementById('quiz-body');
+
+      function renderQuiz() {
+        document.getElementById('quiz-score-label').textContent = `Score: ${qScore}`;
+        if (qIdx >= QUIZ.length) {
+          document.getElementById('quiz-progress-label').textContent = 'Completed!';
+          document.getElementById('quiz-progress-bar').style.width = '100%';
+          quizBody.innerHTML = `
+            <div style="text-align:center;padding:1.5rem 0;">
+              <div style="font-size:2.6rem;font-family:var(--font-heading);font-weight:700;" class="grad-text">${qScore} / ${QUIZ.length}</div>
+              <p style="color:var(--text-secondary);margin:0.5rem 0 1.25rem;">${qScore >= 8 ? 'Excellent mastery of classical cryptography!' : 'Great effort! Review the Learning Centre and try again.'}</p>
+              <button type="button" id="quiz-restart" class="btn btn-primary">Restart Quiz</button>
+            </div>
+          `;
+          document.getElementById('quiz-restart').addEventListener('click', () => { qIdx = 0; qScore = 0; renderQuiz(); });
+          return;
+        }
+        qAnswered = false;
+        const item = QUIZ[qIdx];
+        document.getElementById('quiz-progress-label').textContent = `Question ${qIdx + 1} of ${QUIZ.length}`;
+        document.getElementById('quiz-progress-bar').style.width = `${((qIdx + 1) / QUIZ.length) * 100}%`;
+        quizBody.innerHTML = `
+          <h3 style="font-family:var(--font-heading);font-size:1.15rem;margin-bottom:1.1rem;">${item.q}</h3>
+          <div id="quiz-opts">${item.opts.map((o, i) => `<button type="button" class="quiz-option" data-i="${i}">${o}</button>`).join('')}</div>
+          <div id="quiz-feedback" style="margin-top:0.85rem;font-size:0.86rem;color:var(--text-secondary);display:none;"></div>
+          <div style="display:flex;justify-content:flex-end;margin-top:1rem;">
+            <button type="button" id="quiz-next" class="btn btn-primary btn-sm" style="display:none;">Next Question</button>
+          </div>
+        `;
+        quizBody.querySelectorAll('.quiz-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (qAnswered) return;
+            qAnswered = true;
+            const chosen = Number(btn.dataset.i);
+            const ok = chosen === item.ans;
+            if (ok) qScore++;
+            document.getElementById('quiz-score-label').textContent = `Score: ${qScore}`;
+            quizBody.querySelectorAll('.quiz-option').forEach((b, idx) => {
+              b.disabled = true;
+              if (idx === item.ans) b.classList.add('correct');
+              else if (idx === chosen) b.classList.add('wrong');
+            });
+            const fb = document.getElementById('quiz-feedback');
+            fb.style.display = 'block';
+            fb.innerHTML = `<strong style="color:${ok ? 'var(--success)' : 'var(--danger)'};">${ok ? 'Correct!' : 'Not quite.'}</strong> ${item.exp}`;
+            document.getElementById('quiz-next').style.display = 'inline-flex';
+          });
+        });
+        document.getElementById('quiz-next').addEventListener('click', () => { qIdx++; renderQuiz(); });
+      }
+      renderQuiz();
+
+      /* -------------------------------------------------------------------
+         12. INITIALIZE
+         ------------------------------------------------------------------- */
+      updateEncKeyUI(3);
+      runEncrypt(false);
+      renderHistory();
+      updateDecKeyUI(3);
+      runDecrypt(false);
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
